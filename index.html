@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pingos de sangue</title>
+<style>
+:root{
+  color-scheme:dark;
+
+  /* ==========================================================
+     COLOQUE A IMAGEM DE FUNDO AQUI
+     Troque o texto entre aspas pelo link ou pelo caminho da imagem.
+     Exemplos:
+       url("https://site.com/art.jpg")
+       url("art.jpg")   (arquivo na mesma pasta deste HTML)
+     ========================================================== */
+  --imagem-de-fundo: url("https://xatimg.com/image/acOZ4CofRrWN.jpg");
+}
+html,body{height:100%;margin:0;background:#050204;overflow:hidden}
+#bg{position:fixed;top:0;left:0;right:0;bottom:0;background:#050204 var(--imagem-de-fundo) center/cover no-repeat;animation:breathe 9s ease-in-out infinite alternate}
+@keyframes breathe{from{transform:scale(1)}to{transform:scale(1.05)}}
+#tint{position:fixed;top:0;left:0;right:0;bottom:0;background:linear-gradient(#2a0006aa,#0000 40%,#3a0008aa);mix-blend-mode:multiply}
+#vig{position:fixed;top:0;left:0;right:0;bottom:0;background:radial-gradient(ellipse at 50% 50%,transparent 40%,#1a0003e6 100%);animation:beat 2s ease-in-out infinite;pointer-events:none}
+@keyframes beat{0%,100%{opacity:.6}15%{opacity:1}30%{opacity:.7}45%{opacity:.95}}
+#flick{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;opacity:0;animation:flick 7s infinite;pointer-events:none}
+@keyframes flick{0%,60%,100%{opacity:0}61%{opacity:.7}62%{opacity:0}64%{opacity:.5}66%{opacity:.05}67%{opacity:.8}69%{opacity:0}}
+canvas{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;pointer-events:none}
+
+/* botao central com pentagrama */
+#main{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;width:180px;height:180px;padding:0;display:grid;place-items:center;cursor:pointer;
+  background:#000000e6;border:2px solid #f2f2f2;border-radius:50%;box-shadow:0 0 30px #ffffff55,inset 0 0 24px #ffffff22;animation:glow 3.2s ease-in-out infinite;transition:box-shadow .2s,left 2.8s cubic-bezier(.45,0,.55,1),top 2.8s cubic-bezier(.45,0,.55,1)}
+#main:hover{box-shadow:0 0 44px #ffffffaa,inset 0 0 26px #ffffff44}
+#main:focus-visible{outline:3px solid #e6dcc6;outline-offset:4px}
+#main svg{width:136px;height:136px;overflow:visible}
+#main svg *{fill:none;stroke:#f2f2f2;stroke-width:2.2;stroke-linejoin:round}
+#main svg .star{stroke:#ffffff;filter:drop-shadow(0 0 4px #ffffff)}
+#main.on svg{animation:spin 24s linear infinite}
+@keyframes glow{0%,100%{opacity:.85}50%{opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* submenu com o nickname e o id do xat */
+#sub{position:fixed;left:50%;top:60%;z-index:10;max-width:calc(100vw - 32px);min-width:200px;padding:14px 22px;text-align:center;background:#0b0507ee;border:1px solid #6b1b22;border-top:3px solid #9c121c;color:#d9d2c0;font:20px/1.4 Georgia,serif;
+  transform:translate(-50%,-6px);opacity:0;visibility:hidden;transition:opacity .25s,transform .25s,visibility .25s,left 2.8s cubic-bezier(.45,0,.55,1),top 2.8s cubic-bezier(.45,0,.55,1)}
+#sub.open{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#sub.up{transform:translate(-50%,calc(-100% + 6px))}
+#sub.up.open{transform:translate(-50%,-100%)}
+#sub p{margin:0;overflow-wrap:anywhere}
+#sub p.vazio{opacity:.4;font-style:italic}
+/* celular: sem o zoom lento no fundo, para imagens grandes nao falharem */
+@media (max-width:700px){#bg{animation:none}}
+@media (prefers-reduced-motion:reduce){#bg,#vig,#flick,#main,#main.on svg{animation:none}#main,#sub{transition:none}}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="tint"></div>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<div id="flick"></div>
+
+<button id="main" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="sub">
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="40"/>
+    <path class="star" d="M50 10 L73.51 82.36 L11.96 37.64 L88.04 37.64 L26.49 82.36 Z"/>
+  </svg>
+</button>
+
+<div id="sub" role="region" aria-label="Dados do xat"><p id="dados"></p></div>
+
+<script>
+/* ==========================================================
+   CONFIGURE AQUI
+   ========================================================== */
+
+/* MUSICA: cole o link ou o nome do arquivo de audio (mp3, ogg, wav).
+   Exemplo: var MUSICA = "musica.mp3";
+   Vazio = o botao nao toca nada. */
+var MUSICA = "musica.mp3";
+
+/* XAT: coloque aqui o seu nickname e o seu id do xat.com, juntos.
+   Aparece dentro do submenu, sem titulos nem destaque.
+   Exemplo: var XAT_DADOS = "MeuNick 123456789"; */
+var XAT_DADOS = "";
+</script>
+
+<script>
+(function(){
+  var btn=document.getElementById('main'),sub=document.getElementById('sub'),
+      dados=document.getElementById('dados'),audio=null;
+  if(XAT_DADOS)dados.textContent=XAT_DADOS;
+  else{dados.textContent='(coloque o nickname e o id aqui)';dados.className='vazio';}
+
+  /* posicao do pentagrama: o submenu acompanha */
+  var R=90,px=innerWidth/2,py=innerHeight/2;
+  function place(){
+    var W=innerWidth,H=innerHeight;
+    px=Math.min(Math.max(px,R+10),W-R-10);py=Math.min(Math.max(py,R+10),H-R-10);
+    btn.style.left=px+'px';btn.style.top=py+'px';
+    var half=sub.offsetWidth/2,sx=Math.min(Math.max(px,half+8),W-half-8),up=py>H*.6;
+    sub.classList.toggle('up',up);
+    sub.style.left=sx+'px';sub.style.top=(up?py-R-14:py+R+14)+'px';
+  }
+  function move(){
+    var W=innerWidth,H=innerHeight,nx,ny,tries=0;
+    do{nx=R+10+Math.random()*(W-2*R-20);ny=R+10+Math.random()*(H-2*R-20);tries++;}
+    while(tries<12&&Math.hypot(nx-px,ny-py)<Math.min(W,H)*.3);
+    px=nx;py=ny;place();
+  }
+  addEventListener('resize',place);
+  place();
+
+  /* clique 1: o pentagrama sai vagando sozinho (novo destino a cada 3 s), o submenu abre e a musica toca.
+     clique 2: ele para, volta para o centro, o submenu fecha e a musica pausa. Esc faz o mesmo.
+     Para mudar o ritmo, altere o 3000 (milissegundos) abaixo e o 2.8s no CSS. */
+  var reduz=matchMedia('(prefers-reduced-motion:reduce)').matches,ativo=false,timer=null;
+  function iniciar(){
+    ativo=true;sub.classList.add('open');btn.setAttribute('aria-expanded','true');
+    move();if(!reduz)timer=setInterval(move,3000);
+    if(MUSICA){
+      if(!audio){audio=new Audio(MUSICA);audio.loop=true;}
+      audio.play().catch(function(){});
+      btn.classList.add('on');
+    }
+  }
+  function parar(){
+    ativo=false;clearInterval(timer);timer=null;
+    sub.classList.remove('open');btn.setAttribute('aria-expanded','false');
+    px=innerWidth/2;py=innerHeight/2;place();
+    if(audio)audio.pause();
+    btn.classList.remove('on');
+  }
+
+  btn.addEventListener('click',function(){
+    if(ativo)parar();else iniciar();
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ativo)parar();});
+
+  /* pingos de sangue */
+  var c=document.getElementById('c'),x=c.getContext('2d'),W,H,dpr=Math.min(devicePixelRatio||1,2);
+  var drops=[],splash=[],drips=[],stains=[];
+  var still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function size(){
+    W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+    drips=[];
+    for(var j=0;j<Math.max(2,Math.round(W/260));j++)drips.push(newDrip(true));
+  }
+  function newDrip(first){
+    return{x:Math.random()*W,max:30+Math.random()*80,y:0,w:2+Math.random()*2.5,wait:(first?Math.random()*400:200+Math.random()*500)};
+  }
+  function spawn(){
+    drops.push({x:Math.random()*W,y:-10,v:2+Math.random()*2,r:2.5+Math.random()*2.5});
+    setTimeout(spawn,300+Math.random()*1100);
+  }
+  function frame(){
+    x.clearRect(0,0,W,H);
+    for(var t=stains.length-1;t>=0;t--){
+      var st=stains[t];x.fillStyle='rgba(110,4,10,'+st.a+')';
+      x.beginPath();x.ellipse(st.x,H-6,st.r,st.r*.3,0,0,7);x.fill();
+      st.a-=.0012;if(st.a<=0)stains.splice(t,1);
+    }
+    for(var i=drops.length-1;i>=0;i--){
+      var d=drops[i];d.v+=.18;d.y+=d.v;
+      x.fillStyle='rgba(170,10,20,.95)';
+      x.beginPath();x.moveTo(d.x,d.y-d.r*3);
+      x.quadraticCurveTo(d.x+d.r,d.y-d.r*.5,d.x,d.y+d.r);
+      x.quadraticCurveTo(d.x-d.r,d.y-d.r*.5,d.x,d.y-d.r*3);x.fill();
+      if(d.y>H-8){
+        for(var k=0;k<6;k++)splash.push({x:d.x,y:H-8,vx:(Math.random()-.5)*4,vy:-Math.random()*3-1,l:1});
+        stains.push({x:d.x,r:6+d.r*3,a:.6});
+        drops.splice(i,1);
+      }
+    }
+    for(var s=splash.length-1;s>=0;s--){
+      var p=splash[s];x.fillStyle='rgba(150,10,18,'+p.l+')';x.fillRect(p.x,p.y,2.2,2.2);
+      p.x+=p.vx;p.y+=p.vy;p.vy+=.25;p.l-=.045;if(p.l<=0)splash.splice(s,1);
+    }
+    for(var m=0;m<drips.length;m++){
+      var r=drips[m];
+      if(r.wait>0){r.wait--;continue;}
+      r.y+=.7;
+      if(r.y>r.max){
+        drops.push({x:r.x,y:r.y,v:1,r:r.w*.9});
+        drips[m]=newDrip(false);continue;
+      }
+      x.strokeStyle='rgba(140,8,16,.95)';x.lineWidth=r.w;x.lineCap='round';
+      x.beginPath();x.moveTo(r.x,0);x.lineTo(r.x,r.y);x.stroke();
+      x.fillStyle='rgba(190,14,24,.95)';x.beginPath();x.arc(r.x,r.y,r.w*.9,0,7);x.fill();
+    }
+    if(!still)requestAnimationFrame(frame);
+  }
+  addEventListener('resize',size);
+  size();
+  if(!still)spawn();
+  frame();
+})();
+</script>
+</body>
+</html>
